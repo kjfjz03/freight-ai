@@ -109,6 +109,42 @@
   box-shadow: 0 8px 30px rgba(20, 42, 63, 0.04);
 }
 
+.access-form {
+  max-width: 460px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.access-form label {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.access-form input {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--ink);
+  font: inherit;
+}
+
+.access-form input:focus-visible {
+  outline: 3px solid rgba(17, 137, 130, 0.25);
+  border-color: var(--teal);
+}
+
+.access-form .field-error {
+  padding: 0;
+}
+
+.access-form .compare-button {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+
 .section-heading {
   display: flex;
   align-items: center;

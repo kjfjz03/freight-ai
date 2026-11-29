@@ -350,11 +350,40 @@ def test_frontend_origin_is_allowed_for_api_preflight():
         headers={
             "Origin": "http://localhost:5173",
             "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization,content-type",
         },
     )
 
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
+    assert "authorization" in response.headers["access-control-allow-headers"].lower()
+
+
+def test_production_access_code_is_required_and_protects_api(monkeypatch):
+    access_code = "test-only-demo-code-with-more-than-32-characters"
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("DEMO_ACCESS_CODE", access_code)
+    client = TestClient(main.app)
+
+    assert client.get("/auth/check").status_code == 401
+    assert client.get(
+        "/auth/check",
+        headers={"Authorization": "Bearer incorrect-code"},
+    ).status_code == 401
+    assert client.get(
+        "/auth/check",
+        headers={"Authorization": f"Bearer {access_code}"},
+    ).json() == {"status": "authorized"}
+    assert client.get("/shipments/compare/not-a-job").status_code == 401
+
+
+def test_production_access_fails_closed_without_strong_code(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.delenv("DEMO_ACCESS_CODE", raising=False)
+
+    response = TestClient(main.app).get("/auth/check")
+
+    assert response.status_code == 503
 
 
 def test_comparison_job_exposes_failure_without_losing_status(monkeypatch):

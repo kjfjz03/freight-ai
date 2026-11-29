@@ -3,6 +3,7 @@ import './App.css'
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
+const ACCESS_CODE_SESSION_KEY = 'freightai-demo-access-code'
 
 type DocumentKind = 'cmr' | 'invoice'
 type ComparisonStatus = 'match' | 'mismatch' | 'needs_review'
@@ -285,6 +286,12 @@ function EvidencePanel({
 }
 
 function App() {
+  const [demoAccessCode, setDemoAccessCode] = useState(
+    () => window.sessionStorage.getItem(ACCESS_CODE_SESSION_KEY) ?? '',
+  )
+  const [accessCodeInput, setAccessCodeInput] = useState('')
+  const [accessError, setAccessError] = useState<string | null>(null)
+  const [isCheckingAccess, setIsCheckingAccess] = useState(false)
   const [cmrFile, setCmrFile] = useState<File | null>(null)
   const [invoiceFile, setInvoiceFile] = useState<File | null>(null)
   const [fileErrors, setFileErrors] = useState<Record<DocumentKind, string | null>>({
@@ -294,6 +301,49 @@ function App() {
   const [result, setResult] = useState<ShipmentComparison | null>(null)
   const [requestError, setRequestError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  async function submitAccessCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const code = accessCodeInput.trim()
+    if (!code) {
+      setAccessError('Enter the demo access code to continue.')
+      return
+    }
+
+    setIsCheckingAccess(true)
+    setAccessError(null)
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/check`, {
+        headers: { Authorization: `Bearer ${code}` },
+      })
+      const payload: unknown = await response.json().catch(() => null)
+      if (!response.ok) {
+        throw new Error(formatError(payload, response.status))
+      }
+
+      window.sessionStorage.setItem(ACCESS_CODE_SESSION_KEY, code)
+      setDemoAccessCode(code)
+      setAccessCodeInput('')
+    } catch (error) {
+      setAccessError(
+        error instanceof TypeError
+          ? 'Could not reach the FreightAI API. Try again shortly.'
+          : error instanceof Error
+            ? error.message
+            : 'Could not verify the access code.',
+      )
+    } finally {
+      setIsCheckingAccess(false)
+    }
+  }
+
+  function lockDemo() {
+    window.sessionStorage.removeItem(ACCESS_CODE_SESSION_KEY)
+    setDemoAccessCode('')
+    setResult(null)
+    setCmrFile(null)
+    setInvoiceFile(null)
+  }
 
   function chooseFile(kind: DocumentKind, file: File | null) {
     const setter = kind === 'cmr' ? setCmrFile : setInvoiceFile
@@ -344,6 +394,7 @@ function App() {
     try {
       const response = await fetch(`${API_BASE_URL}/shipments/compare`, {
         method: 'POST',
+        headers: { Authorization: `Bearer ${demoAccessCode}` },
         body: formData,
       })
       let payload: unknown = await response.json().catch(() => null)
@@ -369,6 +420,7 @@ function App() {
         await new Promise((resolve) => window.setTimeout(resolve, 2000))
         const statusResponse = await fetch(
           `${API_BASE_URL}/shipments/compare/${encodeURIComponent(job.job_id)}`,
+          { headers: { Authorization: `Bearer ${demoAccessCode}` } },
         )
         payload = await statusResponse.json().catch(() => null)
         if (!statusResponse.ok) {
@@ -399,6 +451,53 @@ function App() {
   const matchCount = result?.comparisons.filter((item) => item.status === 'match').length ?? 0
   const issueCount = result?.comparisons.filter((item) => item.status !== 'match').length ?? 0
 
+  if (!demoAccessCode) {
+    return (
+      <div className="app-shell">
+        <header className="topbar">
+          <a className="brand" href="/" aria-label="FreightAI home">
+            Freight<span className="brand-light">AI</span>
+          </a>
+          <div className="topbar-label">
+            <span className="topbar-dot" />
+            Private demo
+          </div>
+        </header>
+        <main className="page-content">
+          <section className="intro">
+            <div className="eyebrow"><span /> DOCUMENT INTELLIGENCE</div>
+            <h1>FreightAI demo</h1>
+            <p>Enter the access code provided by the demo administrator.</p>
+          </section>
+          <form className="comparison-form access-form" onSubmit={submitAccessCode}>
+            <label htmlFor="demo-access-code">Demo access code</label>
+            <input
+              id="demo-access-code"
+              type="password"
+              autoComplete="current-password"
+              value={accessCodeInput}
+              onChange={(event) => setAccessCodeInput(event.target.value)}
+              disabled={isCheckingAccess}
+              required
+            />
+            {accessError && <p className="field-error" role="alert">{accessError}</p>}
+            <button
+              className="compare-button"
+              type="submit"
+              disabled={isCheckingAccess}
+            >
+              {isCheckingAccess ? 'Checking code…' : 'Continue'}
+            </button>
+          </form>
+        </main>
+        <footer className="page-footer">
+          <span>FreightAI</span>
+          <span>Demo access is required.</span>
+        </footer>
+      </div>
+    )
+  }
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -417,6 +516,9 @@ function App() {
           <span className="topbar-dot" />
           Transport document review
         </div>
+        <button type="button" className="text-button" onClick={lockDemo}>
+          Lock demo
+        </button>
       </header>
 
       <main className="page-content">
@@ -461,9 +563,9 @@ function App() {
 
           <div className="form-footer">
             <p className="privacy-note">
-              PDFs are sent to the configured FreightAI server for processing.
-              Don’t upload sensitive records until storage and retention
-              policies are configured.
+              PDFs are processed in memory and not retained by FreightAI.
+              Extracted text is sent to Google Gemini for analysis. Use
+              non-sensitive demo documents only.
             </p>
             <button
               className="compare-button"

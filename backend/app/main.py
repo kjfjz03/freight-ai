@@ -1,8 +1,17 @@
 
 import logging
 import os
+from secrets import compare_digest
 
-from fastapi import BackgroundTasks, FastAPI, UploadFile, File, HTTPException
+from fastapi import (
+    BackgroundTasks,
+    Depends,
+    FastAPI,
+    File,
+    Header,
+    HTTPException,
+    UploadFile,
+)
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app.services.document_service import MAX_FILE_SIZE, process_pdf
@@ -20,6 +29,33 @@ from backend.app.services.shipment_job_service import (
 
 
 logger = logging.getLogger(__name__)
+
+
+def require_demo_access(
+    authorization: str | None = Header(default=None),
+) -> None:
+    expected_code = os.getenv("DEMO_ACCESS_CODE")
+    is_production = os.getenv("APP_ENV", "development").lower() == "production"
+
+    if not expected_code or (is_production and len(expected_code) < 32):
+        if is_production:
+            raise HTTPException(
+                status_code=503,
+                detail="A strong demo access code is not configured on the server.",
+            )
+        return
+
+    scheme, _, supplied_code = (authorization or "").partition(" ")
+    if (
+        scheme.lower() != "bearer"
+        or not supplied_code
+        or not compare_digest(supplied_code, expected_code)
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="A valid demo access code is required.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
 
 async def _read_pdf_upload(file: UploadFile) -> tuple[bytes, str]:
@@ -81,7 +117,15 @@ def health_check():
     return {"status": "healthy"}
 
 
-@app.post("/documents/upload")
+@app.get("/auth/check", dependencies=[Depends(require_demo_access)])
+def check_demo_access():
+    return {"status": "authorized"}
+
+
+@app.post(
+    "/documents/upload",
+    dependencies=[Depends(require_demo_access)],
+)
 async def upload_document(file: UploadFile = File(...)):
 
     if not file.filename or not file.filename.lower().endswith(".pdf"):
@@ -114,7 +158,11 @@ async def upload_document(file: UploadFile = File(...)):
 
 
 
-@app.post("/documents/extract-cmr", response_model=CMRExtractionResponse)
+@app.post(
+    "/documents/extract-cmr",
+    response_model=CMRExtractionResponse,
+    dependencies=[Depends(require_demo_access)],
+)
 async def extract_cmr_document(file: UploadFile = File(...)):
 
     if not file.filename or not file.filename.lower().endswith(".pdf"):
@@ -229,6 +277,7 @@ async def extract_cmr_document(file: UploadFile = File(...)):
     "/shipments/compare",
     response_model=ShipmentComparisonJob,
     status_code=202,
+    dependencies=[Depends(require_demo_access)],
 )
 async def compare_shipment_documents(
     background_tasks: BackgroundTasks,
@@ -266,6 +315,7 @@ async def compare_shipment_documents(
 @app.get(
     "/shipments/compare/{job_id}",
     response_model=ShipmentComparisonJob,
+    dependencies=[Depends(require_demo_access)],
 )
 async def get_shipment_comparison(job_id: str):
     job = get_shipment_job(job_id)

@@ -108,11 +108,10 @@ starting Vite to use another backend port or host. For a separately hosted API, 
 `VITE_API_BASE_URL` when building the frontend and set `FRONTEND_ORIGINS` on
 the API to the exact comma-separated frontend origins.
 
-The current upload flow has no authentication or tenant isolation, and the API
-processes uploaded PDFs in memory without storing the original files. Job
-results are held in process memory for one hour and are lost on restart. The
-upload flow has no authentication or tenant isolation; use synthetic or
-non-sensitive documents for demos.
+The API processes uploaded PDFs in memory without storing the original files.
+Comparison results are held in process memory for one hour and are lost on
+restart. OCR text is sent to Google Gemini for extraction and discrepancy
+explanations, so use synthetic or non-sensitive documents for demos.
 
 ## Demo deployment (no database)
 
@@ -121,10 +120,27 @@ are kept in that process's memory for one hour. Restarts, sleeping free
 instances, multiple workers, or scaling to multiple instances can lose jobs or
 make job polling inconsistent.
 
-For a Docker-capable host, the repository's `Dockerfile` installs the
-Tesseract OCR executable required for scanned PDFs. Configure the backend with
-`GEMINI_API_KEY` and `FRONTEND_ORIGINS` (the exact deployed frontend origin).
-Deploy `frontend/` separately as a Vite app, with `VITE_API_BASE_URL` set to the
-backend URL. Do not expose the Gemini API key to the frontend. Free-host plans
-and resource limits change; check the provider's current terms before
-deployment.
+The backend's Docker image installs the Tesseract OCR executable required for
+scanned PDFs and runs with `APP_ENV=production`. It fails closed unless a
+strong `DEMO_ACCESS_CODE` is set. Generate one locally, for example:
+
+```bash
+python -c 'import secrets; print(secrets.token_urlsafe(32))'
+```
+
+For a demo, create a Docker web service from this repository on Render (or a
+similar host), then set these backend environment variables in the host's
+secret settings:
+
+- `GEMINI_API_KEY`: the Gemini API key.
+- `DEMO_ACCESS_CODE`: the generated access code; give it to demo users out of
+  band.
+- `FRONTEND_ORIGINS`: the exact deployed frontend origin, such as
+  `https://your-app.vercel.app`.
+
+Deploy `frontend/` separately on Vercel as a Vite app (build command
+`npm run build`, output directory `dist`). Set `VITE_API_BASE_URL` to the
+backend URL. The frontend asks for the demo code and keeps it in
+`sessionStorage` only; never put the Gemini key or demo code in a `VITE_`
+variable. Keep one backend instance and one worker. Free-host plans and
+resource limits change; check the provider's current terms before deployment.
