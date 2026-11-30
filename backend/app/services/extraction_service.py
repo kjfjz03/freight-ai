@@ -129,7 +129,17 @@ def extract_invoice_fields(ocr_text: str) -> InvoiceSchema:
 
     Extract only information explicitly supported by this OCR text.
     Return null for missing or unreadable values. Do not infer parties or
-    amounts from context. Preserve seller and buyer names as printed.
+    amounts from context. Keep commercial, billing, and transport roles
+    separate:
+    - seller_name: seller/vendor/supplier
+    - buyer_name: buyer/purchaser/"sold to"
+    - bill_to_name: the explicitly labeled billing recipient
+    - shipper_name: the explicitly labeled shipper/consignor
+    - ship_to_name: the explicitly labeled "ship to", "deliver to",
+      consignee, or receiver
+    Do not use buyer, bill-to, or seller as a fallback for ship_to_name or
+    shipper_name. If a transport role is not explicitly identified, return
+    null for it.
     Extract a CMR/consignment note number into cmr_number when the invoice
     explicitly includes one; do not use the invoice number for this field.
     Extract the truck or tractor plate into vehicle_registration and the

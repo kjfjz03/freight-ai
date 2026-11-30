@@ -12,8 +12,8 @@ from backend.app.services.validation_service import _parse_weight_from_evidence
 
 _COMPARABLE_FIELDS = (
     ("cmr_number", "cmr_number", "cmr_number", None),
-    ("shipper", "sender_name", "seller_name", None),
-    ("receiver", "consignee_name", "buyer_name", None),
+    ("shipper", "sender_name", "shipper_name", None),
+    ("receiver", "consignee_name", "ship_to_name", None),
     ("gross_weight_kg", "gross_weight_kg", "gross_weight_kg", "kg"),
     (
         "vehicle_registration",

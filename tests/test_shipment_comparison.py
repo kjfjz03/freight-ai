@@ -28,12 +28,12 @@ def test_comparison_flags_weight_difference_and_cites_both_pages():
     cmr_document = _document(
         "cmr-id",
         "cmr.pdf",
-        "Shipper: ACME GmbH\nReceiver: North Freight\nGross weight: 12 400 kg",
+        "Shipper: ACME GmbH\nConsignee: North Freight\nGross weight: 12 400 kg",
     )
     invoice_document = _document(
         "invoice-id",
         "invoice.pdf",
-        "Seller: ACME GmbH\nBuyer: North Freight\nGross weight: 12 900 kg",
+        "Shipper: ACME GmbH\nShip to: North Freight\nGross weight: 12 900 kg",
     )
 
     comparisons = compare_cmr_and_invoice(
@@ -43,8 +43,8 @@ def test_comparison_flags_weight_difference_and_cites_both_pages():
             gross_weight_kg=Decimal("12400"),
         ),
         invoice_data=InvoiceSchema(
-            seller_name="ACME GmbH",
-            buyer_name="North Freight",
+            shipper_name="ACME GmbH",
+            ship_to_name="North Freight",
             gross_weight_kg=Decimal("12900"),
         ),
         cmr_document=cmr_document,
@@ -74,6 +74,51 @@ def test_comparison_requires_review_when_value_is_not_in_ocr():
     assert comparisons[0].status == "needs_review"
     assert comparisons[0].cmr.supported_by_ocr is False
     assert comparisons[0].invoice.supported_by_ocr is False
+
+
+def test_buyer_is_not_used_as_receiver_without_ship_to():
+    comparisons = compare_cmr_and_invoice(
+        cmr_data=CMRSchema(consignee_name="Actual Receiver Ltd"),
+        invoice_data=InvoiceSchema(buyer_name="Commercial Buyer Ltd"),
+        cmr_document=_document(
+            "cmr-id",
+            "cmr.pdf",
+            "Consignee: Actual Receiver Ltd",
+        ),
+        invoice_document=_document(
+            "invoice-id",
+            "invoice.pdf",
+            "Sold to: Commercial Buyer Ltd",
+        ),
+    )
+
+    receiver = next(item for item in comparisons if item.field == "receiver")
+    assert receiver.status == "needs_review"
+    assert receiver.invoice.value is None
+
+
+def test_receiver_compares_with_explicit_ship_to_not_buyer():
+    comparisons = compare_cmr_and_invoice(
+        cmr_data=CMRSchema(consignee_name="Actual Receiver Ltd"),
+        invoice_data=InvoiceSchema(
+            buyer_name="Commercial Buyer Ltd",
+            ship_to_name="Actual Receiver Ltd",
+        ),
+        cmr_document=_document(
+            "cmr-id",
+            "cmr.pdf",
+            "Consignee: Actual Receiver Ltd",
+        ),
+        invoice_document=_document(
+            "invoice-id",
+            "invoice.pdf",
+            "Sold to: Commercial Buyer Ltd\nShip to: Actual Receiver Ltd",
+        ),
+    )
+
+    receiver = next(item for item in comparisons if item.field == "receiver")
+    assert receiver.status == "match"
+    assert receiver.invoice.evidence == "Ship to: Actual Receiver Ltd"
 
 
 def test_comparison_matches_cmr_number_from_both_documents():
@@ -439,6 +484,8 @@ def test_synthetic_pdfs_complete_ocr_comparison_job_without_external_ai(
         "COMMERCIAL INVOICE\n"
         "Seller: Example Freight GmbH\n"
         "Buyer: Example Receiver Ltd\n"
+        "Shipper: Example Freight GmbH\n"
+        "Ship to: Example Receiver Ltd\n"
         "Gross weight: 12 900 kg\n"
         "Invoice reference: SYNTHETIC-INV-001"
     )
@@ -458,6 +505,8 @@ def test_synthetic_pdfs_complete_ocr_comparison_job_without_external_ai(
         lambda _: InvoiceSchema(
             seller_name="Example Freight GmbH",
             buyer_name="Example Receiver Ltd",
+            shipper_name="Example Freight GmbH",
+            ship_to_name="Example Receiver Ltd",
             gross_weight_kg=Decimal("12900"),
         ),
     )

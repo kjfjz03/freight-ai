@@ -22,12 +22,12 @@ def test_evaluation_metrics_report_accuracy_discrepancies_evidence_and_latency()
             "record_id": "pair-a",
             "expected": {
                 "cmr": {"sender_name": "ACME GmbH", "gross_weight_kg": "12400"},
-                "invoice": {"seller_name": "ACME GmbH", "gross_weight_kg": "12900"},
+                "invoice": {"shipper_name": "ACME GmbH", "gross_weight_kg": "12900"},
                 "discrepancies": ["gross_weight_kg"],
             },
             "prediction": {
                 "cmr": {"sender_name": "Acme-GmbH", "gross_weight_kg": "12400.0"},
-                "invoice": {"seller_name": "ACME GmbH", "gross_weight_kg": "12900"},
+                "invoice": {"shipper_name": "ACME GmbH", "gross_weight_kg": "12900"},
                 "comparisons": [
                     _comparison("shipper", "match"),
                     _comparison("gross_weight_kg", "mismatch"),
@@ -39,12 +39,12 @@ def test_evaluation_metrics_report_accuracy_discrepancies_evidence_and_latency()
             "record_id": "pair-b",
             "expected": {
                 "cmr": {"sender_name": "Beta Inc", "gross_weight_kg": "10000"},
-                "invoice": {"seller_name": "Beta Inc", "gross_weight_kg": "10000"},
+                "invoice": {"shipper_name": "Beta Inc", "gross_weight_kg": "10000"},
                 "discrepancies": [],
             },
             "prediction": {
                 "cmr": {"sender_name": "Beta Inc", "gross_weight_kg": "10000"},
-                "invoice": {"seller_name": "Gamma Inc", "gross_weight_kg": "10000"},
+                "invoice": {"shipper_name": "Gamma Inc", "gross_weight_kg": "10000"},
                 "comparisons": [
                     {
                         **_comparison("shipper", "mismatch"),
@@ -89,7 +89,7 @@ def test_runner_scores_labeled_pdf_pair_without_saving_documents(tmp_path, monke
                     "gross_weight_kg": "12400",
                 },
                 "invoice": {
-                    "seller_name": "ACME GmbH",
+                    "shipper_name": "ACME GmbH",
                     "gross_weight_kg": "12400",
                 },
                 "discrepancies": [],
@@ -107,7 +107,7 @@ def test_runner_scores_labeled_pdf_pair_without_saving_documents(tmp_path, monke
             }]
         return [{
             "page": 1,
-            "text": "Seller: ACME GmbH\nGross weight: 12 400 kg",
+            "text": "Shipper: ACME GmbH\nGross weight: 12 400 kg",
             "cmr_fields": {},
         }]
 
@@ -128,7 +128,7 @@ def test_runner_scores_labeled_pdf_pair_without_saving_documents(tmp_path, monke
         evaluation_run,
         "extract_invoice_fields",
         lambda _: InvoiceSchema(
-            seller_name="ACME GmbH",
+            shipper_name="ACME GmbH",
             gross_weight_kg=Decimal("12400"),
         ),
     )

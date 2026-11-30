@@ -13,6 +13,12 @@ class InvoiceSchema(BaseModel):
     seller_address: str | None = None
     buyer_name: str | None = None
     buyer_address: str | None = None
+    bill_to_name: str | None = None
+    bill_to_address: str | None = None
+    shipper_name: str | None = None
+    shipper_address: str | None = None
+    ship_to_name: str | None = None
+    ship_to_address: str | None = None
 
     goods_description: str | None = None
     gross_weight_kg: Decimal | None = Field(default=None, ge=0)
