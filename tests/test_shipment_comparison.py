@@ -603,3 +603,18 @@ def test_extraction_calls_run_concurrently(monkeypatch):
     )
 
     assert result["documents"]["cmr"]["page_count"] == 1
+
+
+def test_comparison_stage_timing_is_logged(caplog):
+    with caplog.at_level(
+        "INFO",
+        logger=shipment_comparison_service.__name__,
+    ):
+        with shipment_comparison_service._timed_stage("test-job", "test-stage"):
+            pass
+
+    assert any(
+        "shipment_comparison job_id=test-job stage=test-stage duration_ms="
+        in record.message
+        for record in caplog.records
+    )

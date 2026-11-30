@@ -17,6 +17,7 @@ from backend.app.services.shipment_validation_service import (
 )
 
 logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
 ResultT = TypeVar("ResultT")
 
 

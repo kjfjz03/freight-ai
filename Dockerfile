@@ -16,4 +16,4 @@ RUN pip install --no-cache-dir -r backend/requirements.txt
 COPY backend backend
 COPY ai ai
 
-CMD ["sh", "-c", "uvicorn backend.app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "uvicorn backend.app.main:app --host 0.0.0.0 --port ${PORT:-8000} --log-level info"]
