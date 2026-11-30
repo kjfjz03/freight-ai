@@ -67,6 +67,7 @@ def process_shipment_job(
             cmr_filename=cmr_filename,
             invoice_bytes=invoice_bytes,
             invoice_filename=invoice_filename,
+            job_id=job_id,
         )
     except ValueError as exc:
         _finish_job(job_id, status="failed", error=str(exc))

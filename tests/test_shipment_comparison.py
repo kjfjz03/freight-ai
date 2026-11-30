@@ -1,5 +1,6 @@
 import time
 import time
+from threading import Barrier
 from decimal import Decimal
 
 import fitz
@@ -509,3 +510,47 @@ def test_synthetic_pdfs_complete_ocr_comparison_job_without_external_ai(
     assert result["comparisons"][2]["invoice"]["evidence"] == "Gross weight: 12 900 kg"
     assert "12,400 kg" in result["comparisons"][2]["explanation"]["summary"]
     assert not (tmp_path / "data" / "raw" / "uploads").exists()
+
+
+def test_extraction_calls_run_concurrently(monkeypatch):
+    extraction_barrier = Barrier(2, timeout=1)
+
+    def fake_process_pdf(file_bytes, original_filename, **_):
+        return _document(
+            original_filename,
+            original_filename,
+            "Readable document text with enough content for extraction.",
+        )
+
+    def fake_cmr_extraction(**_):
+        extraction_barrier.wait()
+        return CMRSchema()
+
+    def fake_invoice_extraction(ocr_text):
+        extraction_barrier.wait()
+        return InvoiceSchema()
+
+    monkeypatch.setattr(
+        shipment_comparison_service,
+        "process_pdf",
+        fake_process_pdf,
+    )
+    monkeypatch.setattr(
+        shipment_comparison_service,
+        "extract_cmr_fields",
+        fake_cmr_extraction,
+    )
+    monkeypatch.setattr(
+        shipment_comparison_service,
+        "extract_invoice_fields",
+        fake_invoice_extraction,
+    )
+
+    result = shipment_comparison_service.compare_shipment_pair(
+        b"cmr",
+        "cmr.pdf",
+        b"invoice",
+        "invoice.pdf",
+    )
+
+    assert result["documents"]["cmr"]["page_count"] == 1
