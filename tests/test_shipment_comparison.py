@@ -1,5 +1,6 @@
 import time
 import time
+from io import StringIO
 from threading import Barrier
 from decimal import Decimal
 
@@ -605,16 +606,19 @@ def test_extraction_calls_run_concurrently(monkeypatch):
     assert result["documents"]["cmr"]["page_count"] == 1
 
 
-def test_comparison_stage_timing_is_logged(caplog):
-    with caplog.at_level(
-        "INFO",
-        logger=shipment_comparison_service.__name__,
-    ):
+def test_comparison_stage_timing_is_logged():
+    logger = shipment_comparison_service.logger
+    handler = logger.handlers[0]
+    original_stream = handler.stream
+    stream = StringIO()
+    handler.setStream(stream)
+    try:
         with shipment_comparison_service._timed_stage("test-job", "test-stage"):
             pass
+    finally:
+        handler.setStream(original_stream)
 
-    assert any(
+    assert (
         "shipment_comparison job_id=test-job stage=test-stage duration_ms="
-        in record.message
-        for record in caplog.records
+        in stream.getvalue()
     )

@@ -18,6 +18,11 @@ from backend.app.services.shipment_validation_service import (
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
+if not logger.handlers:
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter("%(levelname)s: %(message)s"))
+    logger.addHandler(handler)
+    logger.propagate = False
 ResultT = TypeVar("ResultT")
 
 
@@ -57,6 +62,7 @@ def compare_shipment_pair(
     comparison_id = str(uuid.uuid4())
     log_id = job_id or comparison_id
     started = time.perf_counter()
+    logger.info("shipment_comparison job_id=%s event=started", log_id)
 
     with _timed_stage(log_id, "process_cmr_pdf"):
         cmr_document = process_pdf(
