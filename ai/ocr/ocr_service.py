@@ -1,9 +1,10 @@
-import pytesseract
-import cv2
+from collections import defaultdict
 
-from PIL import Image
-from io import BytesIO
+import cv2
 import numpy as np
+import pytesseract
+from PIL import Image
+
 
 def preprocess_image(image: Image.Image) -> Image.Image:
     """
@@ -49,14 +50,6 @@ def extract_text_from_image(image: Image.Image) -> dict:
 
     processed_image = preprocess_image(image)
 
-    # Extract text
-    text = pytesseract.image_to_string(
-        processed_image,
-        lang="eng",
-        config="--psm 6"
-    )
-
-    # Extract OCR data including confidence scores
     ocr_data = pytesseract.image_to_data(
         processed_image,
         lang="eng",
@@ -64,6 +57,19 @@ def extract_text_from_image(image: Image.Image) -> dict:
         output_type=pytesseract.Output.DICT
     )
 
+    lines = defaultdict(list)
+    for index, word in enumerate(ocr_data["text"]):
+        word = word.strip()
+        if word:
+            line_id = (
+                ocr_data["page_num"][index],
+                ocr_data["block_num"][index],
+                ocr_data["par_num"][index],
+                ocr_data["line_num"][index],
+            )
+            lines[line_id].append(word)
+
+    text = "\n".join(" ".join(words) for words in lines.values())
     confidences = [
         float(conf)
         for conf in ocr_data["conf"]
@@ -77,6 +83,6 @@ def extract_text_from_image(image: Image.Image) -> dict:
     )
 
     return {
-        "text": text.strip(),
+        "text": text,
         "average_confidence": round(average_confidence, 2)
     }

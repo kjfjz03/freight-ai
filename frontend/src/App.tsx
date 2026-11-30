@@ -408,6 +408,7 @@ function App() {
 
       let job = payload
       const maxPolls = 180
+      let pollIntervalMs = 2000
       for (let attempt = 0; attempt < maxPolls; attempt += 1) {
         if (job.status === 'completed' && job.result) {
           setResult(job.result)
@@ -417,7 +418,8 @@ function App() {
           throw new Error(job.error ?? 'Document processing failed. Please try again.')
         }
 
-        await new Promise((resolve) => window.setTimeout(resolve, 2000))
+        await new Promise((resolve) => window.setTimeout(resolve, pollIntervalMs))
+        pollIntervalMs = Math.min(pollIntervalMs + 1000, 5000)
         const statusResponse = await fetch(
           `${API_BASE_URL}/shipments/compare/${encodeURIComponent(job.job_id)}`,
           { headers: { Authorization: `Bearer ${demoAccessCode}` } },
