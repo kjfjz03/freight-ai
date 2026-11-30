@@ -1,5 +1,6 @@
 
 import re
+from collections import defaultdict
 
 import cv2
 import numpy as np
@@ -78,6 +79,18 @@ def _read_variant(image: Image.Image) -> dict:
         output_type=pytesseract.Output.DICT,
     )
 
+    lines = defaultdict(list)
+    for index, word in enumerate(data.get("text", [])):
+        word = word.strip()
+        if word:
+            line_id = (
+                data["page_num"][index],
+                data["block_num"][index],
+                data["par_num"][index],
+                data["line_num"][index],
+            )
+            lines[line_id].append(word)
+
     confidences = []
     for value in data.get("conf", []):
         try:
@@ -92,12 +105,7 @@ def _read_variant(image: Image.Image) -> dict:
         if confidences
         else 0.0
     )
-
-    text = pytesseract.image_to_string(
-        image,
-        lang="eng",
-        config=config,
-    ).strip()
+    text = "\n".join(" ".join(words) for words in lines.values())
 
     return {
         "text": text,
