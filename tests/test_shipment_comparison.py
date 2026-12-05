@@ -77,6 +77,20 @@ def test_comparison_requires_review_when_value_is_not_in_ocr():
     assert comparisons[0].invoice.supported_by_ocr is False
 
 
+def test_comparison_matches_invoice_seller_with_cmr_sender():
+    comparisons = compare_cmr_and_invoice(
+        cmr_data=CMRSchema(sender_name="ACME GmbH"),
+        invoice_data=InvoiceSchema(seller_name="ACME GmbH"),
+        cmr_document=_document("cmr-id", "cmr.pdf", "Sender: ACME GmbH"),
+        invoice_document=_document("invoice-id", "invoice.pdf", "Seller: ACME GmbH"),
+    )
+
+    shipper = comparisons[0]
+    assert shipper.status == "match"
+    assert shipper.invoice_field == "seller_name"
+    assert shipper.invoice.evidence == "Seller: ACME GmbH"
+
+
 def test_buyer_is_not_used_as_receiver_without_ship_to():
     comparisons = compare_cmr_and_invoice(
         cmr_data=CMRSchema(consignee_name="Actual Receiver Ltd"),

@@ -103,6 +103,8 @@ def compare_cmr_and_invoice(
 
     for field, cmr_field, invoice_field, unit in _COMPARABLE_FIELDS:
         cmr_value = getattr(cmr_data, cmr_field)
+        if field == "shipper" and invoice_data.seller_name:
+            invoice_field = "seller_name"
         invoice_value = getattr(invoice_data, invoice_field)
         if field in {
             "cmr_number",

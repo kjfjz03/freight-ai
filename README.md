@@ -25,12 +25,13 @@ Submit both PDFs together to `POST /shipments/compare` as multipart fields
 `cmr_file` and `invoice_file`. The API returns a job ID; the client polls
 `GET /shipments/compare/{job_id}` until the result is ready. The first
 comparison checks the CMR number when either document includes it,
-shipper/consignor, receiver/consignee, gross weight, truck registration, and
-trailer registration when either document includes those values. Invoice
-seller, buyer, and bill-to roles are kept separate from shipper and ship-to;
-the comparison does not substitute one role for another. CMR number and plate
-comparisons are omitted when both documents lack those values. Plate values
-are compared without case, spaces, or punctuation. Names are compared
+sender/consignor, receiver/consignee, gross weight, truck registration, and
+trailer registration when either document includes those values. The invoice
+seller is compared with the CMR sender; buyer and bill-to are kept separate
+from ship-to and are not used as fallbacks. Explicit invoice shipper values
+remain supported when no seller is extracted. CMR number and plate comparisons
+are omitted when both documents lack those values. Plate values are compared
+without case, spaces, or punctuation. Names are compared
 case-insensitively with punctuation and
 whitespace ignored; weights are compared in kilograms. Each result includes
 OCR evidence and page references for both documents. Missing or OCR-unverified

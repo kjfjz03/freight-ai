@@ -131,7 +131,8 @@ def extract_invoice_fields(ocr_text: str) -> InvoiceSchema:
     Return null for missing or unreadable values. Do not infer parties or
     amounts from context. Keep commercial, billing, and transport roles
     separate:
-    - seller_name: seller/vendor/supplier
+    - seller_name: seller/vendor/supplier, or sender/consignor when the
+      invoice uses those labels for the company issuing the goods or service
     - buyer_name: buyer/purchaser/"sold to"
     - bill_to_name: the explicitly labeled billing recipient
     - shipper_name: the explicitly labeled shipper/consignor
@@ -140,6 +141,9 @@ def extract_invoice_fields(ocr_text: str) -> InvoiceSchema:
     Do not use buyer, bill-to, or seller as a fallback for ship_to_name or
     shipper_name. If a transport role is not explicitly identified, return
     null for it.
+    For comparison with a CMR, seller_name is the invoice-side counterpart of
+    the CMR sender. Do not copy it to shipper_name unless the invoice also
+    explicitly identifies that company as the shipper/consignor.
     Extract a CMR/consignment note number into cmr_number when the invoice
     explicitly includes one; do not use the invoice number for this field.
     Extract the truck or tractor plate into vehicle_registration and the
